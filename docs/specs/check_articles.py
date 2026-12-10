@@ -11,6 +11,7 @@ import json
 import os
 import re
 import sys
+import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
@@ -165,6 +166,18 @@ def norm(s):
     return re.sub(r"\s+", " ", s).strip()
 
 
+
+def load_sitemap(path):
+    """{loc: lastmod|None} по элементам <url> карты (комментарии и переносы строк не мешают)."""
+    ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+    out = {}
+    for u in ET.parse(path).getroot().iter(ns + "url"):
+        loc = (u.findtext(ns + "loc") or "").strip()
+        lm = u.findtext(ns + "lastmod")
+        out[loc] = lm.strip() if lm is not None else None
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--group", choices=["ru-th", "th-ru", "all"], required=True)
@@ -192,6 +205,8 @@ def main():
                 descs.setdefault(norm(d), []).append(fn)
 
     checked = 0
+    global SITEMAP
+    SITEMAP = load_sitemap(os.path.join(root, "sitemap.xml"))
     for g in groups:
         group_slugs = list(GROUPS[g])
         for slug, required in GROUPS[g].items():
@@ -361,19 +376,19 @@ def main():
             if "Puma Delivery, с 2019" not in raw:
                 fail("R-FOOTER", f, "нет подвала сайта")
 
-            # карта сайта: URL есть, lastmod — настоящая дата и не раньше dateModified статьи
-            sm = open(os.path.join(root, "sitemap.xml"), encoding="utf-8").read()
-            m = re.search(re.escape(f"<loc>{url}</loc><lastmod>") + r"([^<]*)</lastmod>", sm)
-            mod = DATES.get(slug, (DATE, DATE))[1]
-            if not m:
-                fail("R-SITEMAP", f, "нет записи <loc>…</loc><lastmod>…</lastmod> в sitemap.xml")
+            # карта сайта: элемент <url> с этим <loc>, lastmod — дата YYYY-MM-DD не раньше dateModified
+            mod = datetime.date.fromisoformat(DATES.get(slug, (DATE, DATE))[1])
+            lm = SITEMAP.get(url, "missing")
+            if lm == "missing":
+                fail("R-SITEMAP", f, "нет элемента <url> с этим <loc> в sitemap.xml")
+            elif not (lm and re.fullmatch(r"\d{4}-\d{2}-\d{2}", lm)):
+                fail("R-SITEMAP", f, f"lastmod не в формате YYYY-MM-DD: {lm!r}")
             else:
                 try:
-                    datetime.date.fromisoformat(m.group(1))
-                    if m.group(1) < mod:
-                        fail("R-SITEMAP", f, f"lastmod {m.group(1)} раньше dateModified {mod}")
+                    if datetime.date.fromisoformat(lm) < mod:
+                        fail("R-SITEMAP", f, f"lastmod {lm} раньше dateModified {mod}")
                 except ValueError:
-                    fail("R-SITEMAP", f, f"lastmod не дата: {m.group(1)!r}")
+                    fail("R-SITEMAP", f, f"lastmod не дата: {lm!r}")
 
     for line in fails:
         print(line, file=sys.stderr)
