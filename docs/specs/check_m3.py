@@ -25,6 +25,12 @@ BYLINE = '<a href="/about.html#dmitry">Дмитрий Колесников</a>'
 fails = []
 
 
+def lastmod_ok(sm, url, since):
+    """URL есть в карте, и lastmod не раньше даты вехи (позже — законная правка)."""
+    m = re.search(re.escape(f"<loc>{url}</loc><lastmod>") + r"(\d{4}-\d{2}-\d{2})</lastmod>", sm)
+    return bool(m) and m.group(1) >= since
+
+
 def fail(rule, f, detail):
     fails.append(f"FAIL {rule}: {f}: {detail}")
 
@@ -156,8 +162,8 @@ for slug in OLD_ARTICLES:
     art = of_type(nodes, "Article")
     if not art or art[0].get("dateModified") != DATE:
         fail("R-OLD-DATE", f, f"Article.dateModified != {DATE}")
-    if f"<loc>{url}</loc><lastmod>{DATE}</lastmod>" not in sm:
-        fail("R-OLD-DATE", "sitemap.xml", f"lastmod {url} != {DATE}")
+    if not lastmod_ok(sm, url, DATE):
+        fail("R-OLD-DATE", "sitemap.xml", f"lastmod {url} < {DATE} или нет URL")
 
 for line in fails:
     print(line, file=sys.stderr)

@@ -46,6 +46,12 @@ MIN_WORDS = 1600
 fails = []
 
 
+def lastmod_ok(sm, url, since):
+    """URL есть в карте, и lastmod не раньше даты вехи (позже — законная правка)."""
+    m = re.search(re.escape(f"<loc>{url}</loc><lastmod>") + r"(\d{4}-\d{2}-\d{2})</lastmod>", sm)
+    return bool(m) and m.group(1) >= since
+
+
 def fail(rule, f, detail):
     fails.append(f"FAIL {rule}: {f}: {detail}")
 
@@ -122,8 +128,8 @@ sm = open("sitemap.xml", encoding="utf-8").read()
 llms = open("llms.txt", encoding="utf-8").read()
 if f'href="/blog/{SLUG}.html"' not in blog:
     fail("R10-INDEX", "blog/index.html", f"нет карточки {SLUG}")
-if f"<loc>{url}</loc><lastmod>{DATE}</lastmod>" not in sm:
-    fail("R10-SITEMAP", "sitemap.xml", f"нет {url} с lastmod {DATE}")
+if not lastmod_ok(sm, url, DATE):
+    fail("R10-SITEMAP", "sitemap.xml", f"нет {url} с lastmod не раньше {DATE}")
 if url not in llms:
     fail("R10-LLMS", "llms.txt", f"нет {url}")
 inbound = [fn for fn in os.listdir("blog") if fn.endswith(".html") and fn not in ("index.html", f"{SLUG}.html")
