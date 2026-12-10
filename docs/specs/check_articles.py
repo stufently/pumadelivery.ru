@@ -171,7 +171,10 @@ def load_sitemap(path):
     """{loc: lastmod|None} по элементам <url> карты (комментарии и переносы строк не мешают)."""
     ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
     out = {}
-    for u in ET.parse(path).getroot().iter(ns + "url"):
+    root = ET.parse(path).getroot()
+    if root.tag != ns + "urlset":
+        return {}  # не карта URL по протоколу — все статьи получат R-SITEMAP
+    for u in root.findall(ns + "url"):
         loc = (u.findtext(ns + "loc") or "").strip()
         lm = u.findtext(ns + "lastmod")
         out[loc] = lm.strip() if lm is not None else None
