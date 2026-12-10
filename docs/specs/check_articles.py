@@ -6,6 +6,7 @@
 хоть одно; иначе OK и rc=0. Только stdlib.
 """
 import argparse
+import datetime
 import json
 import os
 import re
@@ -44,6 +45,7 @@ EXT_ALLOWED_PREFIXES = [
     "https://info.pochta.ru/", "https://eec.eaeunion.org/",
     "https://www.customs.go.th/", "https://www.iata.org/",
     "https://www.bangkokpost.com/", "https://suvarnabhumi.airportthai.co.th/",
+    "https://vrtweb.rd.go.th/",
 ]
 FORBIDDEN = [
     r"гарантиру", r"100\s?%", r"без\s+таможн", r"в\s+обход", r"обойти\s+таможн",
@@ -358,6 +360,20 @@ def main():
                     fail("R-DUP", f, f"абзац повторяется в {sorted(files)}: {para[:60]!r}")
             if "Puma Delivery, с 2019" not in raw:
                 fail("R-FOOTER", f, "нет подвала сайта")
+
+            # карта сайта: URL есть, lastmod — настоящая дата и не раньше dateModified статьи
+            sm = open(os.path.join(root, "sitemap.xml"), encoding="utf-8").read()
+            m = re.search(re.escape(f"<loc>{url}</loc><lastmod>") + r"([^<]*)</lastmod>", sm)
+            mod = DATES.get(slug, (DATE, DATE))[1]
+            if not m:
+                fail("R-SITEMAP", f, "нет записи <loc>…</loc><lastmod>…</lastmod> в sitemap.xml")
+            else:
+                try:
+                    datetime.date.fromisoformat(m.group(1))
+                    if m.group(1) < mod:
+                        fail("R-SITEMAP", f, f"lastmod {m.group(1)} раньше dateModified {mod}")
+                except ValueError:
+                    fail("R-SITEMAP", f, f"lastmod не дата: {m.group(1)!r}")
 
     for line in fails:
         print(line, file=sys.stderr)
