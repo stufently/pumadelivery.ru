@@ -27,15 +27,26 @@ fails = []
 
 
 def lastmod_ok(sm, url, since):
-    """URL есть в карте, и lastmod не раньше даты вехи (позже — законная правка)."""
-    m = re.search(re.escape(f"<loc>{url}</loc><lastmod>") + r"(\d{4}-\d{2}-\d{2})</lastmod>", sm)
-    if not m:
-        return False
+    """В карте (<urlset>) есть <url> с этим <loc>, lastmod — дата YYYY-MM-DD не раньше даты вехи."""
+    import xml.etree.ElementTree as ET
+    ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
     try:
-        datetime.date.fromisoformat(m.group(1))
-    except ValueError:
+        root = ET.fromstring(sm)
+    except ET.ParseError:
         return False
-    return m.group(1) >= since
+    if root.tag != ns + "urlset":
+        return False
+    for u in root.findall(ns + "url"):
+        if (u.findtext(ns + "loc") or "").strip() != url:
+            continue
+        lm = (u.findtext(ns + "lastmod") or "").strip()
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", lm):
+            return False
+        try:
+            return datetime.date.fromisoformat(lm) >= datetime.date.fromisoformat(since)
+        except ValueError:
+            return False
+    return False
 
 
 def fail(rule, f, detail):
