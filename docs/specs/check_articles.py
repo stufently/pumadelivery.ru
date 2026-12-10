@@ -6,15 +6,23 @@
 хоть одно; иначе OK и rc=0. Только stdlib.
 """
 import argparse
+import datetime
 import json
 import os
 import re
 import sys
+import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
 SITE = "https://pumadelivery.ru"
 DATE = "2026-09-28"
+# (datePublished, dateModified) для статей, добавленных или обновлённых позже DATE
+DATES = {
+    "chto-privezti-iz-tailanda-v-rossiyu": ("2026-12-10", "2026-12-10"),
+    "iphone-i-elektronika-iz-tailanda-v-rossiyu": (DATE, "2026-12-10"),
+    "zakazy-wildberries-ozon-v-tailand": (DATE, "2026-12-10"),
+}
 AUTHOR_ID = "https://pumadelivery.ru/about.html#dmitry"
 ORG_ID = "https://pumadelivery.ru/#org"
 CSS_LINE = ('<link rel="preload" as="style" href="/assets/css/main.min.css" '
@@ -37,6 +45,8 @@ EXT_ALLOWED_PREFIXES = [
     "https://customs.gov.ru/", "https://en.fda.moph.go.th/",
     "https://info.pochta.ru/", "https://eec.eaeunion.org/",
     "https://www.customs.go.th/", "https://www.iata.org/",
+    "https://www.bangkokpost.com/", "https://suvarnabhumi.airportthai.co.th/",
+    "https://vrtweb.rd.go.th/",
 ]
 FORBIDDEN = [
     r"гарантиру", r"100\s?%", r"без\s+таможн", r"в\s+обход", r"обойти\s+таможн",
@@ -67,6 +77,7 @@ GROUPS = {
         "vitaminy-i-bady-iz-tailanda-v-rossiyu": ["витамин", "БАД"],
         "odezhda-i-ekipirovka-muay-tai-iz-tailanda": ["муай-тай", "одежд"],
         "vykup-lazada-shopee-s-dostavkoj-v-rossiyu": ["Lazada", "Shopee", "200 евро"],
+        "chto-privezti-iz-tailanda-v-rossiyu": ["10 000 евро", "50 кг", "3 литров", "Fine Arts", "P.P.10", "CITES"],
     },
 }
 MIN_WORDS = 900
@@ -155,6 +166,21 @@ def norm(s):
     return re.sub(r"\s+", " ", s).strip()
 
 
+
+def load_sitemap(path):
+    """{loc: lastmod|None} по элементам <url> карты (комментарии и переносы строк не мешают)."""
+    ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+    out = {}
+    root = ET.parse(path).getroot()
+    if root.tag != ns + "urlset":
+        return {}  # не карта URL по протоколу — все статьи получат R-SITEMAP
+    for u in root.findall(ns + "url"):
+        loc = (u.findtext(ns + "loc") or "").strip()
+        lm = u.findtext(ns + "lastmod")
+        out[loc] = lm.strip() if lm is not None else None
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--group", choices=["ru-th", "th-ru", "all"], required=True)
@@ -182,6 +208,8 @@ def main():
                 descs.setdefault(norm(d), []).append(fn)
 
     checked = 0
+    global SITEMAP
+    SITEMAP = load_sitemap(os.path.join(root, "sitemap.xml"))
     for g in groups:
         group_slugs = list(GROUPS[g])
         for slug, required in GROUPS[g].items():
@@ -261,8 +289,9 @@ def main():
                     fail("R-ARTICLE", f, "author @id")
                 if (art.get("publisher") or {}).get("@id") != ORG_ID:
                     fail("R-ARTICLE", f, "publisher @id")
-                if art.get("datePublished") != DATE or art.get("dateModified") != DATE:
-                    fail("R-ARTICLE", f, "даты не " + DATE)
+                want = DATES.get(slug, (DATE, DATE))
+                if (art.get("datePublished"), art.get("dateModified")) != want:
+                    fail("R-ARTICLE", f, f"даты не {want}")
                 if art.get("mainEntityOfPage") != url:
                     fail("R-ARTICLE", f, "mainEntityOfPage")
                 if art.get("inLanguage") != "ru-RU":
@@ -349,6 +378,20 @@ def main():
                     fail("R-DUP", f, f"абзац повторяется в {sorted(files)}: {para[:60]!r}")
             if "Puma Delivery, с 2019" not in raw:
                 fail("R-FOOTER", f, "нет подвала сайта")
+
+            # карта сайта: элемент <url> с этим <loc>, lastmod — дата YYYY-MM-DD не раньше dateModified
+            mod = datetime.date.fromisoformat(DATES.get(slug, (DATE, DATE))[1])
+            lm = SITEMAP.get(url, "missing")
+            if lm == "missing":
+                fail("R-SITEMAP", f, "нет элемента <url> с этим <loc> в sitemap.xml")
+            elif not (lm and re.fullmatch(r"\d{4}-\d{2}-\d{2}", lm)):
+                fail("R-SITEMAP", f, f"lastmod не в формате YYYY-MM-DD: {lm!r}")
+            else:
+                try:
+                    if datetime.date.fromisoformat(lm) < mod:
+                        fail("R-SITEMAP", f, f"lastmod {lm} раньше dateModified {mod}")
+                except ValueError:
+                    fail("R-SITEMAP", f, f"lastmod не дата: {lm!r}")
 
     for line in fails:
         print(line, file=sys.stderr)

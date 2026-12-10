@@ -43,6 +43,8 @@ ap.add_argument("--group", choices=["ru-th", "th-ru"], required=True)
 group = ap.parse_args().group
 
 for slug in GROUPS[group]:
+    if slug not in BASE_WORDS:
+        continue  # статья появилась после M6, правило прироста к ней не относится
     f = f"blog/{slug}.html"
     raw = open(f, encoding="utf-8").read()
     p = Page()
