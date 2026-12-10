@@ -15,6 +15,12 @@ from urllib.parse import urlparse
 
 SITE = "https://pumadelivery.ru"
 DATE = "2026-09-28"
+# (datePublished, dateModified) для статей, добавленных или обновлённых позже DATE
+DATES = {
+    "chto-privezti-iz-tailanda-v-rossiyu": ("2026-12-10", "2026-12-10"),
+    "iphone-i-elektronika-iz-tailanda-v-rossiyu": (DATE, "2026-12-10"),
+    "zakazy-wildberries-ozon-v-tailand": (DATE, "2026-12-10"),
+}
 AUTHOR_ID = "https://pumadelivery.ru/about.html#dmitry"
 ORG_ID = "https://pumadelivery.ru/#org"
 CSS_LINE = ('<link rel="preload" as="style" href="/assets/css/main.min.css" '
@@ -37,6 +43,7 @@ EXT_ALLOWED_PREFIXES = [
     "https://customs.gov.ru/", "https://en.fda.moph.go.th/",
     "https://info.pochta.ru/", "https://eec.eaeunion.org/",
     "https://www.customs.go.th/", "https://www.iata.org/",
+    "https://www.bangkokpost.com/", "https://suvarnabhumi.airportthai.co.th/",
 ]
 FORBIDDEN = [
     r"гарантиру", r"100\s?%", r"без\s+таможн", r"в\s+обход", r"обойти\s+таможн",
@@ -67,6 +74,7 @@ GROUPS = {
         "vitaminy-i-bady-iz-tailanda-v-rossiyu": ["витамин", "БАД"],
         "odezhda-i-ekipirovka-muay-tai-iz-tailanda": ["муай-тай", "одежд"],
         "vykup-lazada-shopee-s-dostavkoj-v-rossiyu": ["Lazada", "Shopee", "200 евро"],
+        "chto-privezti-iz-tailanda-v-rossiyu": ["10 000 евро", "50 кг", "3 литров", "Fine Arts", "P.P.10", "CITES"],
     },
 }
 MIN_WORDS = 900
@@ -261,8 +269,9 @@ def main():
                     fail("R-ARTICLE", f, "author @id")
                 if (art.get("publisher") or {}).get("@id") != ORG_ID:
                     fail("R-ARTICLE", f, "publisher @id")
-                if art.get("datePublished") != DATE or art.get("dateModified") != DATE:
-                    fail("R-ARTICLE", f, "даты не " + DATE)
+                want = DATES.get(slug, (DATE, DATE))
+                if (art.get("datePublished"), art.get("dateModified")) != want:
+                    fail("R-ARTICLE", f, f"даты не {want}")
                 if art.get("mainEntityOfPage") != url:
                     fail("R-ARTICLE", f, "mainEntityOfPage")
                 if art.get("inLanguage") != "ru-RU":
