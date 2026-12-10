@@ -8,6 +8,7 @@ FAIL <правило>: <файл>: <деталь> на каждое наруше
 import glob
 import json
 import os
+import datetime
 import re
 import sys
 
@@ -28,7 +29,13 @@ fails = []
 def lastmod_ok(sm, url, since):
     """URL есть в карте, и lastmod не раньше даты вехи (позже — законная правка)."""
     m = re.search(re.escape(f"<loc>{url}</loc><lastmod>") + r"(\d{4}-\d{2}-\d{2})</lastmod>", sm)
-    return bool(m) and m.group(1) >= since
+    if not m:
+        return False
+    try:
+        datetime.date.fromisoformat(m.group(1))
+    except ValueError:
+        return False
+    return m.group(1) >= since
 
 
 def fail(rule, f, detail):
