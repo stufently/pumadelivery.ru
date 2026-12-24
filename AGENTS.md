@@ -20,3 +20,4 @@
 - Проверка: `python3 docs/specs/check_articles.py --group all`, `check_m3..m10.py`
   (`check_m6.py --group ru-th|th-ru`). `check_theme.py` сверяет с базой M11 и
   законно показывает R-TEXT/R-HEAD на правленых после M11 страницах.
+- **Геолокация (решение владельца 24.12.2026):** геопозицию браузера спрашиваем только при нажатии на контакт, никогда при загрузке страницы. Это делает общий скрипт `https://geo.hqdthai.ru/v1/contact.js` (исходник: `9qw/hqdthai-images`, `geo/contact.js`). Свой вызов `getCurrentPosition` не добавлять, тег скрипта не убирать: он же подставляет город и IP в сообщение.
