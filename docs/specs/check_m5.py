@@ -77,6 +77,12 @@ for f in [ALC] + CITIES_ALC:
         if "алкогол" in (q.get("name", "") + t).lower() and "11:00" in t and not re.search(NEW_HOURS, t):
             fail("R-ALC", f, f"FAQ про алкоголь без 11:00–24:00: {t[:70]!r}")
 raw, vis, p = load(ALC)
+# объявление Комитета по контролю алкоголя (Королевский вестник, 06.11.2026): запрет с исключениями
+GAZETTE_DAYS = "https://ratchakitcha.soc.go.th/documents/135671.pdf"
+if GAZETTE_DAYS not in p.hrefs:
+    fail("R-ALC", ALC, "нет ссылки на объявление о днях запрета (Королевский вестник)")
+if re.search(r"ни в барах|ни в отелях|не продают вообще|лицензированных барах, ресторанах", raw):
+    fail("R-ALC", ALC, "запрет описан без исключений или ресторан назван исключением")
 if "29 мая 2026" not in vis:
     fail("R-ALC", ALC, "нет даты изменения «29 мая 2026»")
 if TAT_ALC not in p.hrefs:

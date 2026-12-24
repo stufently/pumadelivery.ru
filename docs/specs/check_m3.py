@@ -13,7 +13,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from check_articles import GROUPS, OLD_ARTICLES, Page, norm  # noqa: E402
+from check_articles import DATES, GROUPS, OLD_ARTICLES, Page, norm  # noqa: E402
 
 SITE = "https://pumadelivery.ru"
 ORG = SITE + "/#org"
@@ -178,10 +178,11 @@ for slug in OLD_ARTICLES:
     if not new_links & set(p.hrefs):
         fail("R-OLD-LINKS", f, "нет ссылки ни на одну новую статью")
     art = of_type(nodes, "Article")
-    if not art or art[0].get("dateModified") != DATE:
-        fail("R-OLD-DATE", f, f"Article.dateModified != {DATE}")
-    if not lastmod_ok(sm, url, DATE):
-        fail("R-OLD-DATE", "sitemap.xml", f"lastmod {url} < {DATE} или нет URL")
+    modified = DATES.get(slug, (DATE, DATE))[1]
+    if not art or art[0].get("dateModified") != modified:
+        fail("R-OLD-DATE", f, f"Article.dateModified != {modified}")
+    if not lastmod_ok(sm, url, modified):
+        fail("R-OLD-DATE", "sitemap.xml", f"lastmod {url} < {modified} или нет URL")
 
 for line in fails:
     print(line, file=sys.stderr)

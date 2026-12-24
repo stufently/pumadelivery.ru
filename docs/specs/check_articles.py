@@ -21,7 +21,8 @@ DATE = "2026-09-28"
 DATES = {
     "chto-privezti-iz-tailanda-v-rossiyu": ("2026-12-10", "2026-12-10"),
     "iphone-i-elektronika-iz-tailanda-v-rossiyu": (DATE, "2026-12-10"),
-    "zakazy-wildberries-ozon-v-tailand": (DATE, "2026-12-10"),
+    "zakazy-wildberries-ozon-v-tailand": (DATE, "2026-12-24"),
+    "dostavka-alkogolya-v-tailande": ("2026-05-20", "2026-12-24"),
 }
 AUTHOR_ID = "https://pumadelivery.ru/about.html#dmitry"
 ORG_ID = "https://pumadelivery.ru/#org"
@@ -46,7 +47,7 @@ EXT_ALLOWED_PREFIXES = [
     "https://info.pochta.ru/", "https://eec.eaeunion.org/",
     "https://www.customs.go.th/", "https://www.iata.org/",
     "https://www.bangkokpost.com/", "https://suvarnabhumi.airportthai.co.th/",
-    "https://vrtweb.rd.go.th/",
+    "https://vrtweb.rd.go.th/", "https://rwb.ru/", "https://docs.ozon.ru/",
 ]
 FORBIDDEN = [
     r"гарантиру", r"100\s?%", r"без\s+таможн", r"в\s+обход", r"обойти\s+таможн",
